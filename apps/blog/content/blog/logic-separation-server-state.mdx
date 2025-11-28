@@ -1,0 +1,84 @@
+---
+title: "프론트엔드 로직 분리 4: Server State와 Client State의 분리"
+description: "React Query(TanStack Query)를 활용하여 서버 상태와 클라이언트 상태를 명확히 분리하고, 이를 통해 얻을 수 있는 이점을 알아봅니다."
+date: "2025-11-23"
+published: true
+authors:
+  - jhlee
+tags:
+  - React
+  - React Query
+  - State Management
+  - Architecture
+---
+
+프론트엔드 상태 관리는 오랫동안 복잡한 문제였습니다. Redux와 같은 전역 상태 관리 라이브러리에 모든 데이터를 때려 넣던 시절이 있었죠. 하지만 최근 몇 년간 **Server State**와 **Client State**를 분리하는 것이 표준으로 자리 잡고 있습니다.
+
+## 상태의 두 가지 종류
+
+우리가 다루는 상태는 크게 두 가지로 나눌 수 있습니다.
+
+1.  **Client State**: UI의 상태. 모달이 열렸는지, 사이드바가 펼쳐졌는지, 현재 테마가 다크 모드인지 등. 온전히 클라이언트가 제어권을 가집니다.
+2.  **Server State**: 서버에서 가져온 데이터. 사용자 정보, 게시글 목록 등. 클라이언트는 이 데이터의 스냅샷만 가지고 있으며, 언제든 서버의 데이터와 달라질 수 있습니다(Stale).
+
+## 왜 분리해야 할까요?
+
+과거에는 API로 받아온 데이터를 Redux Store에 저장하고, 이를 다시 컴포넌트에서 꺼내 썼습니다. 이 과정에서 비동기 처리를 위한 미들웨어(Thunk, Saga)가 필요했고, 로딩/에러 상태를 직접 관리해야 했습니다.
+
+이 방식의 문제는 **"서버 데이터가 클라이언트 상태처럼 취급된다"**는 점입니다. 서버 데이터는 캐싱, 동기화, 백그라운드 업데이트 등 복잡한 관리가 필요한데, 이를 직접 구현하기란 쉽지 않습니다.
+
+## React Query의 등장
+
+React Query(TanStack Query)는 이 문제를 우아하게 해결합니다.
+
+```tsx
+// Before: 복잡한 useEffect와 상태 관리
+function UserProfile() {
+  const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setIsLoading(true);
+    fetchUser()
+      .then(setUser)
+      .catch(setError)
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  if (isLoading) return <div>Loading...</div>;
+  // ...
+}
+
+// After: React Query 사용
+function UserProfile() {
+  const { data: user, isLoading, error } = useQuery({
+    queryKey: ['user'],
+    queryFn: fetchUser,
+  });
+
+  if (isLoading) return <div>Loading...</div>;
+  // ...
+}
+```
+
+## 로직 분리의 관점에서
+
+React Query를 사용하면 **"데이터를 가져오고 관리하는 로직"**이 컴포넌트에서 완전히 분리됩니다. 컴포넌트는 더 이상 데이터를 어떻게 가져오는지, 캐시가 유효한지 신경 쓸 필요가 없습니다. 단지 `useQuery`가 반환하는 데이터와 상태(isLoading, error)에만 반응하면 됩니다.
+
+또한, `useQuery`를 커스텀 훅으로 감싸면 도메인 로직을 더욱 깔끔하게 캡슐화할 수 있습니다.
+
+```tsx
+// hooks/useUser.ts
+export function useUser() {
+  return useQuery({
+    queryKey: ['user'],
+    queryFn: fetchUser,
+    staleTime: 1000 * 60 * 5, // 5분간 캐시 유지
+  });
+}
+```
+
+## 결론
+
+Server State를 별도로 관리도구(React Query, SWR 등)에게 위임함으로써, 우리는 Client State(UI 상태)에만 집중할 수 있게 되었습니다. 이것이 바로 현대적인 프론트엔드 개발에서 말하는 진정한 의미의 **관심사 분리**입니다.

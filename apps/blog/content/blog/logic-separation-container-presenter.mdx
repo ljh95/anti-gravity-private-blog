@@ -1,0 +1,80 @@
+---
+title: "프론트엔드 로직 분리 2: Container-Presenter 패턴의 재조명"
+description: "과거의 유물로 취급받기도 하지만, 여전히 유효한 Container-Presenter 패턴을 현대적인 관점에서 해석해봅니다."
+date: "2025-11-21"
+published: true
+authors:
+  - jhlee
+tags:
+  - React
+  - Pattern
+  - Architecture
+---
+
+React 초창기에 널리 사용되던 **Container-Presenter 패턴**을 기억하시나요? Hooks의 등장으로 인기가 시들해졌지만, 이 패턴이 가진 '관심사 분리'의 철학은 여전히 유효하며 때로는 Hooks보다 더 명확한 구조를 제공하기도 합니다.
+
+## 패턴의 핵심
+
+이 패턴은 컴포넌트를 두 가지 역할로 나눕니다.
+
+1.  **Container (Smart Component)**:
+    - *어떻게* 동작하는가? (로직)
+    - 데이터 페칭, 상태 관리
+    - Presenter에게 데이터와 콜백을 props로 전달
+    - DOM 마크업을 거의 가지지 않음
+
+2.  **Presenter (Dumb Component)**:
+    - *무엇을* 보여주는가? (UI)
+    - props로 받은 데이터를 렌더링
+    - 독자적인 상태를 최소화 (UI 상태 정도만 보유)
+    - 스타일링에 집중
+
+## Hooks 시대의 적용
+
+Hooks를 사용하더라도 이 패턴을 적용할 수 있습니다. 오히려 Hooks와 결합하면 더 강력해집니다.
+
+```tsx
+// UserListContainer.tsx
+import { useUsers } from '@/hooks/useUsers';
+import UserListPresenter from './UserListPresenter';
+
+export default function UserListContainer() {
+  const { users, isLoading, error } = useUsers();
+
+  if (isLoading) return <div>Loading...</div>;
+  if (error) return <div>Error!</div>;
+
+  return <UserListPresenter users={users} onUserClick={(id) => console.log(id)} />;
+}
+
+// UserListPresenter.tsx
+interface Props {
+  users: User[];
+  onUserClick: (id: string) => void;
+}
+
+export default function UserListPresenter({ users, onUserClick }: Props) {
+  return (
+    <ul>
+      {users.map(user => (
+        <li key={user.id} onClick={() => onUserClick(user.id)}>
+          {user.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+## 언제 사용해야 할까요?
+
+- **디자이너와 협업할 때**: Presenter는 로직이 없으므로 퍼블리싱 작업에 집중하기 좋습니다.
+- **복잡한 화면**: 하나의 화면에 너무 많은 로직이 몰려있다면, 이를 Container로 격리하고 UI는 여러 Presenter로 쪼개는 것이 좋습니다.
+
+## 결론
+
+유행은 돌고 돕니다. 무조건 최신 트렌드를 쫓기보다는, 상황에 맞는 적절한 패턴을 선택하는 것이 중요합니다.
+
+## 참고 자료
+
+- [Dan Abramov: Presentational and Container Components](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0)

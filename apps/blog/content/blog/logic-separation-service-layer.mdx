@@ -1,0 +1,91 @@
+---
+title: "프론트엔드 로직 분리 3: Service Layer 도입하기"
+description: "API 호출과 비즈니스 로직을 컴포넌트에서 완전히 분리하여 Service Layer로 관리하는 방법을 소개합니다."
+date: "2025-11-22"
+published: true
+authors:
+  - jhlee
+tags:
+  - TypeScript
+  - Architecture
+  - API
+---
+
+프로젝트 규모가 커지면 API 호출 코드가 여기저기 흩어지게 됩니다. 컴포넌트 내부나 useEffect 안에서 직접 `fetch`나 `axios`를 호출하고 있다면, **Service Layer** 도입을 고려해볼 시점입니다.
+
+## Service Layer란?
+
+프론트엔드에서 Service Layer는 주로 **외부 시스템(API)과의 통신**과 **도메인 로직**을 담당하는 계층을 말합니다. 컴포넌트는 이 서비스를 호출하여 필요한 데이터를 얻거나 작업을 수행합니다.
+
+## 구현 예시
+
+Class 기반으로 서비스를 정의하면 의존성 주입(DI)이나 싱글톤 패턴을 적용하기 좋습니다.
+
+```typescript
+// services/AuthService.ts
+import axios from 'axios';
+
+class AuthService {
+  private static instance: AuthService;
+  private baseUrl = '/api/auth';
+
+  private constructor() {}
+
+  public static getInstance(): AuthService {
+    if (!AuthService.instance) {
+      AuthService.instance = new AuthService();
+    }
+    return AuthService.instance;
+  }
+
+  async login(credentials: LoginCredentials): Promise<User> {
+    const response = await axios.post(`${this.baseUrl}/login`, credentials);
+    this.saveToken(response.data.token);
+    return response.data.user;
+  }
+
+  async logout(): Promise<void> {
+    await axios.post(`${this.baseUrl}/logout`);
+    this.removeToken();
+  }
+
+  private saveToken(token: string) {
+    localStorage.setItem('token', token);
+  }
+  
+  // ...
+}
+
+export const authService = AuthService.getInstance();
+```
+
+## 컴포넌트에서의 사용
+
+```tsx
+// components/LoginForm.tsx
+import { authService } from '@/services/AuthService';
+
+function LoginForm() {
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    try {
+      const user = await authService.login({ email, password });
+      // 로그인 성공 처리
+    } catch (error) {
+      // 에러 처리
+    }
+  };
+
+  // ...
+}
+```
+
+## 장점
+
+1.  **중앙 집중 관리**: API 엔드포인트나 로직이 변경되어도 서비스 파일 하나만 수정하면 됩니다.
+2.  **코드 중복 제거**: 여러 컴포넌트에서 같은 API를 호출할 때 중복을 방지할 수 있습니다.
+3.  **프레임워크 독립성**: React에 종속되지 않은 순수 TypeScript 클래스이므로, 나중에 Vue나 Svelte로 마이그레이션하더라도 로직을 그대로 사용할 수 있습니다.
+
+## 마무리
+
+Service Layer는 백엔드 개발에서 흔히 쓰이는 개념이지만, 복잡한 프론트엔드 애플리케이션에서도 충분히 가치 있는 패턴입니다.

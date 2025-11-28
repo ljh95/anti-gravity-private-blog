@@ -1,0 +1,99 @@
+---
+title: "프론트엔드 로직 분리 1: Custom Hooks 활용하기"
+description: "React의 Custom Hooks를 사용하여 컴포넌트에서 비즈니스 로직을 효과적으로 분리하는 방법을 알아봅니다."
+date: "2025-11-20"
+published: true
+authors:
+  - jhlee
+tags:
+  - React
+  - Hooks
+  - Clean Code
+  - Architecture
+---
+
+프론트엔드 개발을 하다 보면 컴포넌트가 점점 비대해지는 경험을 하게 됩니다. UI 렌더링 로직과 데이터 처리, 상태 관리 로직이 뒤섞이면서 유지보수가 어려워지죠. 오늘은 가장 대중적이고 효과적인 방법인 **Custom Hooks**를 활용한 로직 분리에 대해 이야기해보려 합니다.
+
+## 왜 로직을 분리해야 할까요?
+
+> "관심사의 분리(Separation of Concerns)는 소프트웨어 공학의 가장 오래되고 중요한 원칙 중 하나입니다."
+
+컴포넌트는 **'무엇을 보여줄 것인가(UI)'**에 집중해야 합니다. **'어떻게 데이터를 가져오고 처리할 것인가(Logic)'**는 컴포넌트의 주된 관심사가 아닙니다.
+
+## 예시: 장바구니 기능
+
+쇼핑몰의 장바구니 컴포넌트를 예로 들어보겠습니다.
+
+### Before: 로직이 섞인 컴포넌트
+
+```tsx
+function ShoppingCart() {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    // 장바구니 데이터 가져오기
+    fetch('/api/cart').then(data => {
+      setItems(data);
+      calculateTotal(data);
+    });
+  }, []);
+
+  const calculateTotal = (items) => {
+    // 복잡한 가격 계산 로직...
+  };
+
+  const removeItem = (id) => {
+    // 아이템 삭제 로직...
+  };
+
+  return (
+    <div>
+      {/* UI 렌더링 */}
+    </div>
+  );
+}
+```
+
+### After: Custom Hook으로 분리
+
+이제 로직을 `useCart`라는 훅으로 분리해보겠습니다.
+
+```tsx
+// hooks/useCart.ts
+function useCart() {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+
+  // 데이터 페칭, 계산, 삭제 로직 등은 모두 이곳으로 이동
+
+  return {
+    items,
+    total,
+    removeItem,
+    // 필요한 데이터와 함수만 반환
+  };
+}
+
+// components/ShoppingCart.tsx
+function ShoppingCart() {
+  const { items, total, removeItem } = useCart();
+
+  return (
+    <div>
+      {/* 순수하게 UI 렌더링에만 집중 */}
+    </div>
+  );
+}
+```
+
+## 장점
+
+1.  **재사용성**: 다른 컴포넌트에서도 장바구니 로직이 필요하다면 `useCart`만 가져다 쓰면 됩니다.
+2.  **테스트 용이성**: UI 없이 로직만 따로 테스트하기가 훨씬 수월해집니다. `renderHook`을 사용하여 훅만 독립적으로 검증할 수 있습니다.
+3.  **가독성**: 컴포넌트 코드가 획기적으로 줄어들어, UI 구조를 파악하기 쉬워집니다.
+
+## 참고 자료
+
+- [React 공식 문서: 자신만의 Hook 만들기](https://ko.reactjs.org/docs/hooks-custom.html)
+- [Thinking in React](https://ko.reactjs.org/docs/thinking-in-react.html)
